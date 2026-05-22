@@ -1,0 +1,51 @@
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.6.2
+    container_name: ${APP_NAME:-clickloker}-keycloak
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8081:8080"
+    command: start-dev
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: ${APP_NAME:-clickloker}-backend
+    env_file: .env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - redis
+      - keycloak
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_KEYCLOAK_URL: http://localhost:8081
+        VITE_KEYCLOAK_REALM: SSeguroRealm
+        VITE_KEYCLOAK_CLIENT_ID: myclient
+        VITE_API_URL: http://localhost:3000/api
+    container_name: ${APP_NAME:-clickloker}-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+      - keycloak
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: ${APP_NAME:-clickloker}-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+volumes:
+  redis-data:
